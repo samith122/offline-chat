@@ -1,0 +1,11 @@
+@echo off
+title AirChat Server
+echo Starting AirChat Server...
+
+:: This tells it to go into your offline-chat folder first
+if exist "offline-chat\server.js" cd offline-chat
+
+echo Please leave this black window open while you chat!
+start http://localhost:3000
+node server.js
+pause

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>airchat.</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        /* DEFAULT DARK THEME (CRED Style) */
+        :root { 
+            --bg-base: #000000; --surface: #0a0a0a; --surface-elevated: #161616; --surface-highlight: #222222;
+            --border-color: rgba(255, 255, 255, 0.08); --text-main: #ffffff; --text-muted: #888888; --accent: #ffffff;
+            --msg-mine-bg: #222222; --msg-mine-text: #ffffff;
+        }
+
+        /* LIGHT THEME (Apple Style) */
+        body.theme-light {
+            --bg-base: #f0f2f5; --surface: #ffffff; --surface-elevated: #f8f9fa; --surface-highlight: #e9ecef;
+            --border-color: rgba(0, 0, 0, 0.1); --text-main: #000000; --text-muted: #666666; --accent: #007aff;
+            --msg-mine-bg: #007aff; --msg-mine-text: #ffffff;
+        }
+
+        /* NEON FUN THEME */
+        body.theme-neon {
+            --bg-base: #050514; --surface: #0a0a2a; --surface-elevated: #15153a; --surface-highlight: #202050;
+            --border-color: #ff00ff; --text-main: #00ffff; --text-muted: #ff00ff; --accent: #00ffff;
+            --msg-mine-bg: #ff00ff; --msg-mine-text: #ffffff;
+        }
+
+        body { 
+            margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Arial, sans-serif;
+            background: var(--bg-base); color: var(--text-main); display: flex; justify-content: center; 
+            height: 100dvh; overflow: hidden; -webkit-font-smoothing: antialiased; transition: background 0.4s ease;
+        }
+
+        .app-container { width: 100%; height: 100%; background: var(--surface); display: flex; flex-direction: column; position: relative; transition: background 0.4s ease; }
+        
+        .header { padding: 20px 30px; background: rgba(0,0,0,0.1); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; z-index: 10; }
+        .header h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: 3px; text-transform: lowercase; color: var(--text-main);}
+        
+        .header-buttons { display: flex; gap: 10px; }
+        .icon-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-main); padding: 8px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; transition: 0.3s; }
+        .icon-btn:hover { background: var(--text-main); color: var(--bg-base); }
+
+        .messages-wrapper { flex: 1; overflow-y: auto; padding: 30px; display: flex; flex-direction: column; gap: 24px; scroll-behavior: smooth; overflow-x: hidden; }
+        .messages-wrapper::-webkit-scrollbar { width: 5px; }
+        .messages-wrapper::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 10px; }
+        
+        .message-row { display: flex; width: 100%; position: relative; transition: transform 0.2s ease-out; }
+        .message-row.mine { justify-content: flex-end; }
+        .message-row.theirs { justify-content: flex-start; }
+        
+        .message-actions { display: none; position: absolute; top: -15px; background: var(--surface-elevated); border: 1px solid var(--border-color); border-radius: 8px; padding: 4px; gap: 4px; z-index: 5; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .message-row.theirs .message-actions { left: 0; }
+        .message-row.mine .message-actions { right: 0; }
+        @media (hover: hover) { .message-row:hover .message-actions { display: flex; animation: fadeUp 0.2s ease-out; } }
+        .action-btn { background: transparent; border: none; color: var(--text-muted); cursor: pointer; padding: 6px 12px; font-size: 12px; border-radius: 4px; }
+        .action-btn:hover { background: var(--surface-highlight); color: var(--text-main); }
+
+        .message { max-width: 75%; display: flex; flex-direction: column; animation: liquidSlideUp 0.3s ease-out forwards; }
+        .message-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+        .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--surface-elevated); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .message-sender { font-size: 11px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; font-weight: bold;}
+        
+        .message-bubble { padding: 12px 18px; font-size: 15px; line-height: 1.5; word-wrap: break-word; border-radius: 12px; transition: 0.3s; }
+        .theirs .message-bubble { background: var(--surface-elevated); border: 1px solid var(--border-color); color: var(--text-main); border-top-left-radius: 2px; }
+        .mine .message-header { display: none; }
+        .mine .message-bubble { background: var(--msg-mine-bg); border: 1px solid var(--border-color); color: var(--msg-mine-text); border-top-right-radius: 2px; }
+
+        .chat-image { max-width: 100%; border-radius: 8px; margin-top: 5px; }
+        .chat-audio { height: 35px; outline: none; margin-top: 5px; border-radius: 20px; max-width: 220px; }
+
+        .context-bar { display: none; padding: 12px 30px; background: var(--surface-elevated); border-top: 1px solid var(--border-color); align-items: center; justify-content: space-between; }
+        .close-context { cursor: pointer; color: var(--text-main); font-weight: bold; }
+
+        .input-area { padding: 15px 30px; background: rgba(0,0,0,0.1); backdrop-filter: blur(10px); display: flex; gap: 12px; align-items: center; border-top: 1px solid var(--border-color); }
+        .icon-action-btn { background: transparent; border: none; color: var(--text-main); font-size: 22px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; }
+        .icon-action-btn:hover { background: var(--surface-elevated); }
+        
+        /* Mic Recording Animation */
+        .recording { color: #ff3366 !important; animation: pulseRed 1s infinite; }
+
+        .input-wrapper { flex: 1; background: var(--surface-elevated); border: 1px solid var(--border-color); border-radius: 30px; display: flex; align-items: center; padding: 4px 6px 4px 20px; }
+        .input-area input[type="text"] { flex: 1; background: transparent; border: none; color: var(--text-main); font-size: 15px; outline: none; }
+        .input-area input[type="text"]::placeholder { color: var(--text-muted); }
+        
+        .send-btn { background: var(--accent); color: var(--bg-base); border: none; height: 36px; width: 36px; border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+        .send-btn svg { width: 14px; height: 14px; fill: currentColor; }
+
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.9); backdrop-filter: blur(15px); z-index: 100; display: flex; justify-content: center; align-items: center; }
+        .modal-card { background: var(--surface); padding: 40px; border: 1px solid var(--border-color); border-radius: 16px; text-align: center; width: 85%; max-width: 320px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+        .modal-card h2 { margin-top: 0; font-size: 22px; letter-spacing: 1px; color: var(--text-main); }
+        .sleek-input { width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--text-muted); color: var(--text-main); padding: 12px 0; font-size: 18px; outline: none; text-align: center; margin-bottom: 30px; }
+        .sleek-btn { background: var(--text-main); color: var(--bg-base); border: none; padding: 14px; width: 100%; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+
+        @keyframes liquidSlideUp { 0% { opacity: 0; transform: translateY(15px); } 100% { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeUp { 0% { opacity: 0; transform: translateY(5px); } 100% { opacity: 1; transform: translateY(0); } }
+        @keyframes pulseRed { 0% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0.4); } 70% { box-shadow: 0 0 0 15px rgba(255, 51, 102, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0); } }
+    </style>
+</head>
+<body>
+
+    <!-- LOGIN -->
+    <div id="loginOverlay" class="overlay">
+        <div class="modal-card">
+            <h2>airchat.</h2>
+            <div id="avatarPreview" style="font-size: 40px; margin: 10px 0;">👽</div>
+            <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 30px;">You've been assigned a random avatar!</p>
+            <input type="text" id="usernameInput" class="sleek-input" placeholder="Enter your name" autocomplete="off">
+            <button class="sleek-btn" onclick="joinChat()">Join Chat</button>
+        </div>
+    </div>
+
+    <!-- SHARE/INVITE OVERLAY -->
+    <div id="qrOverlay" class="overlay" style="display: none;">
+        <div class="modal-card">
+            <h2>invite.</h2>
+            <button class="sleek-btn" id="copyOnlineBtn" onclick="copyOnlineLink()">Copy Online Link</button>
+            <p style="color: var(--text-muted); font-size: 12px; margin: 15px 0;">OR SCAN FOR LOCAL WI-FI</p>
+            <div id="qrcode" style="background: white; padding: 10px; border-radius: 8px; display: inline-block; margin-bottom: 20px;"></div>
+            <button class="sleek-btn" style="background: transparent; border: 1px solid var(--border-color); color: var(--text-main);" onclick="closeQR()">Close</button>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div class="app-container">
+        <div class="header">
+            <h1>airchat.</h1>
+            <div class="header-buttons">
+                <button class="icon-btn" onclick="toggleTheme()">🎨 Theme</button>
+                <button class="icon-btn" onclick="showQR()">Invite</button>
+            </div>
+        </div>
+        
+        <div id="messagesWrapper" class="messages-wrapper"></div>
+        
+        <div id="contextBar" class="context-bar">
+            <div style="color: var(--text-muted); font-size: 13px;" id="contextText">Context info...</div>
+            <div class="close-context" onclick="clearContext()">✕</div>
+        </div>
+
+        <form id="chatForm" class="input-area">
+            <!-- Image Attach -->
+            <input type="file" id="imageInput" accept="image/*" style="display: none;">
+            <button type="button" class="icon-action-btn" onclick="document.getElementById('imageInput').click()">+</button>
+            
+            <!-- Voice Record -->
+            <button type="button" id="micBtn" class="icon-action-btn" onclick="toggleRecording()">🎤</button>
+            
+            <div class="input-wrapper">
+                <input type="text" id="messageInput" autocomplete="off" placeholder="Message..." />
+                <button class="send-btn"><svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>
+            </div>
+        </form>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let myUsername = "";
+        let replyingTo = null; 
+        let selectedImageBase64 = null;
+        let onlineUrl = "";
+        
+        // --- FUNNY AVATARS ---
+        const funnyAvatars = ['👽','🤖','👻','🤠','🤡','🦊','🐱','🐵','🐸','🐷','🐙','🦖','🦄','💩'];
+        let myAvatar = funnyAvatars[Math.floor(Math.random() * funnyAvatars.length)];
+        document.getElementById('avatarPreview').innerText = myAvatar;
+
+        // --- THEME SWITCHER ---
+        const themes = ['', 'theme-light', 'theme-neon'];
+        let currentThemeIndex = 0;
+        function toggleTheme() {
+            currentThemeIndex = (currentThemeIndex + 1) % themes.length;
+            document.body.className = themes[currentThemeIndex];
+        }
+
+        // --- VOICE RECORDING LOGIC ---
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+        const micBtn = document.getElementById('micBtn');
+
+        async function toggleRecording() {
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    mediaRecorder.start();
+                    isRecording = true;
+                    micBtn.classList.add('recording');
+                    document.getElementById('messageInput').placeholder = "Recording audio...";
+                    
+                    mediaRecorder.ondataavailable = event => { audioChunks.push(event.data); };
+                    
+                    mediaRecorder.onstop = () => {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                        audioChunks = [];
+                        
+                        const reader = new FileReader();
+                        reader.onload = function(evt) {
+                            sendPayload({ text: "", audio: evt.target.result });
+                        };
+                        reader.readAsDataURL(audioBlob);
+                    };
+                } catch (err) {
+                    alert("Microphone access denied or unavailable.");
+                }
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording');
+                document.getElementById('messageInput').placeholder = "Message...";
+                // Stop the mic from staying active in the browser tab
+                mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        // --- CORE UI LOGIC ---
+        function joinChat() {
+            if (document.getElementById('usernameInput').value.trim() !== "") {
+                myUsername = document.getElementById('usernameInput').value.trim();
+                document.getElementById('loginOverlay').style.display = 'none';
+            }
+        }
+        document.getElementById('usernameInput').addEventListener("keypress", (e) => { if (e.key === "Enter") joinChat(); });
+
+        socket.on('chat history', (history) => {
+            document.getElementById('messagesWrapper').innerHTML = '';
+            history.forEach(data => renderMessage(data));
+        });
+
+        document.getElementById('imageInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    selectedImageBase64 = evt.target.result;
+                    document.getElementById('contextText').innerText = `📷 Image attached`;
+                    document.getElementById('contextBar').style.display = 'flex';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        document.getElementById('chatForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const text = document.getElementById('messageInput').value.trim();
+            if (!text && !selectedImageBase64) return;
+            sendPayload({ text: text, image: selectedImageBase64 });
+        });
+
+        function sendPayload(extraData) {
+            const payload = { username: myUsername, avatar: myAvatar, replyTo: replyingTo, ...extraData };
+            socket.emit('chat message', payload);
+            clearContext();
+            document.getElementById('messageInput').value = '';
+            document.getElementById('messageInput').focus();
+        }
+
+        function clearContext() {
+            replyingTo = null; selectedImageBase64 = null; document.getElementById('imageInput').value = '';
+            document.getElementById('contextBar').style.display = 'none';
+        }
+
+        socket.on('chat message', (data) => renderMessage(data));
+
+        function renderMessage(data) {
+            const isMine = data.username === myUsername;
+            const rowDiv = document.createElement('div');
+            rowDiv.className = `message-row ${isMine ? 'mine' : 'theirs'}`;
+            
+            let htmlContent = '';
+            if (data.replyTo) htmlContent += `<div style="font-size: 11px; opacity: 0.7; border-left: 2px solid; padding-left: 5px; margin-bottom: 5px;">Replying to ${data.replyTo.username}</div>`;
+            if (data.text) htmlContent += `<div>${data.text}</div>`;
+            if (data.image) htmlContent += `<img src="${data.image}" class="chat-image" />`;
+            if (data.audio) htmlContent += `<audio src="${data.audio}" controls class="chat-audio"></audio>`;
+
+            const actionMenuHTML = `<div class="message-actions"><button class="action-btn" onclick="triggerReply('${data.username.replace(/'/g, "\\'")}')">Reply</button></div>`;
+
+            rowDiv.innerHTML = `
+                ${actionMenuHTML}
+                <div class="message ${isMine ? 'mine' : 'theirs'}">
+                    <div class="message-header"><div class="avatar">${data.avatar}</div><div class="message-sender">${data.username}</div></div>
+                    <div class="message-bubble">${htmlContent}</div>
+                </div>
+            `;
+
+            document.getElementById('messagesWrapper').appendChild(rowDiv);
+            document.getElementById('messagesWrapper').scrollTop = document.getElementById('messagesWrapper').scrollHeight;
+        }
+
+        function triggerReply(username) {
+            replyingTo = { username: username };
+            document.getElementById('contextText').innerText = `Replying to ${username}`;
+            document.getElementById('contextBar').style.display = 'flex';
+            document.getElementById('messageInput').focus();
+        }
+
+        // --- SHARE LOGIC ---
+        fetch('/api/info').then(res => res.json()).then(data => {
+            new QRCode(document.getElementById("qrcode"), { text: `http://${data.ip}:${data.port}`, width: 130, height: 130, colorDark: "#000", colorLight: "#fff", correctLevel: QRCode.CorrectLevel.H });
+        });
+
+        async function showQR() { 
+            document.getElementById('qrOverlay').style.display = 'flex'; 
+            const res = await fetch('/api/info'); const data = await res.json();
+            if(data.onlineUrl) { onlineUrl = data.onlineUrl; document.getElementById('copyOnlineBtn').innerText = "Copy Online Link"; } 
+            else { document.getElementById('copyOnlineBtn').innerText = "Generating link..."; }
+        }
+        function closeQR() { document.getElementById('qrOverlay').style.display = 'none'; }
+        function copyOnlineLink() { if(onlineUrl) navigator.clipboard.writeText(onlineUrl); closeQR(); }
+    </script>
+</body>
+</html>
